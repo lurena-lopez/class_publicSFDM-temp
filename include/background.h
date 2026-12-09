@@ -9,6 +9,9 @@
 #include "arrays.h"
 #include "dei_rkck.h"
 #include "parser.h"
+#include "evolver_ndf15.h"
+#include "evolver_rkck.h"
+#include "evolver_rkdp45.h"
 
 /** list of possible parametrisations of the DE equation of state */
 
@@ -87,7 +90,8 @@ struct background
                                             (could be e.g. mixing angles) */
   double * M_ncdm;                       /**< vector of masses of non-cold relic: dimensionless ratios m_ncdm/T_ncdm */
   double * m_ncdm_in_eV;                 /**< list of ncdm masses in eV (inferred from M_ncdm and other parameters above) */
-  double * Omega0_ncdm, Omega0_ncdm_tot; /**< Omega0_ncdm for each species and for the total Omega0_ncdm */
+  double * Omega0_ncdm;       /**< Omega0_ncdm for each species */
+  double Omega0_ncdm_tot;     /**< and for the total Omega0_ncdm */
   double * T_ncdm,T_ncdm_default;        /**< list of 1st parameters in p-s-d of non-cold relics: relative temperature
                                             T_ncdm1/T_gamma; and its default value */
   double * ksi_ncdm, ksi_ncdm_default;   /**< list of 2nd parameters in p-s-d of non-cold relics: relative chemical potential
@@ -274,6 +278,12 @@ struct background
       *
       * having one of these flag set to zero allows to skip the
       * corresponding contributions, instead of adding null contributions.
+      *
+      * WARNING: if you add a species whose perturbation equations can
+      * be stiff, add its flag to the list in
+      * input_select_perturbations_evolver() (input.c). Otherwise the
+      * perturbations will be integrated with the explicit evolver
+      * rkdp45 by default.
       */
 
 
@@ -319,6 +329,9 @@ struct background
 
   short shooting_failed;  /**< flag is set to true if shooting failed. */
   ErrorMsg shooting_error; /**< Error message from shooting failed. */
+
+  int number_of_titles; /**< how many entries are written in the title string in background_output_titles() */
+  int data_size; /**< size of the vector returned by background_output_data() */
 
   short background_verbose; /**< flag regulating the amount of information sent to standard output (none if set to zero) */
 
@@ -427,6 +440,16 @@ extern "C" {
                                double* me
                                );
 
+  // autowrapper: moved here to expose as external function
+  int background_output_titles(struct background * pba,
+                               char titles[_MAXTITLESTRINGLENGTH_]
+                               );
+
+  // autowrapper: moved here to expose as external function
+  int background_output_data(
+                             struct background *pba,
+                             double *data);
+
   int background_init(
                       struct precision *ppr,
                       struct background *pba
@@ -507,16 +530,6 @@ extern "C" {
                                struct precision *ppr,
                                struct background *pba
                                );
-
-
-  int background_output_titles(struct background * pba,
-                               char titles[_MAXTITLESTRINGLENGTH_]
-                               );
-
-  int background_output_data(
-                             struct background *pba,
-                             int number_of_titles,
-                             double *data);
 
   int background_derivs(
                         double loga,

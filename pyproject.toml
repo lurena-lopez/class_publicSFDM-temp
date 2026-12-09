@@ -2,17 +2,42 @@
 name = "classy"
 dynamic=["version"]
 description="Python interface to the Cosmological Boltzmann code CLASS"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "LGPL-3.0-or-later"
 authors = [
-  {name = "Julien Lesgourgues"},
-  {name = "Thomas Tram"},
-  {name = "Nils Schöneberg"},
+  {name = "Julien Lesgourgues", email = "lesgourg@physik.rwth-aachen.de"},
+  {name = "Thomas Tram", email = "thomas.tram@phys.au.dk"},
+  {name = "Nils Schöneberg", email = "nils.science@gmail.com"},
   {name = "... and many more (see webpage)"}
+]
+
+dependencies = [
+    "numpy",
+    "scipy",
+]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Programming Language :: C",
+    "Programming Language :: Cython",
+    "Programming Language :: Python :: 3",
+    "Operating System :: POSIX",
+    "Operating System :: MacOS",
 ]
 
 [project.urls]
 Homepage = "http://www.class-code.net"
-# Documentation = https://readthdocs.org/classy # TBD
+Documentation = "https://class-code.readthedocs.io"
+Source = "https://github.com/lesgourg/class_public"
+
+# What python/test_class.py needs besides classy; the CI installs it with
+# pip install --group pyproject.toml:test (pip >= 25.1).
+[dependency-groups]
+test = ["numpy", "scipy", "matplotlib", "pynose", "parameterized"]
 
 [build-system]
-requires = ['setuptools','wheel','numpy','cython']
+# setuptools 77 is the first version that reads the SPDX string of 'license' above (PEP 639)
+requires = ['setuptools>=77','wheel','numpy','cython','pyyaml']
 build-backend = "setuptools.build_meta"

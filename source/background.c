@@ -1,3 +1,22 @@
+/* ===================================================================== */
+/* This is CLASS, the Cosmic Linear Anisotropy Solving System            */
+/* Copyright (C) 2026  Julien Lesgourgues, Thomas Tram, Nils Schoeneberg */
+/*                                                                       */
+/*  This library is free software; you can redistribute it and/or        */
+/*  modify it under the terms of the GNU Lesser General Public           */
+/*  License as published by the Free Software Foundation; either         */
+/*  version 3 of the License, or (at your option) any later version.     */
+/*                                                                       */
+/*  This library is distributed in the hope that it will be useful,      */
+/*  but WITHOUT ANY WARRANTY; without even the implied warranty of       */
+/*  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU    */
+/*  Lesser General Public License for more details.                      */
+/*                                                                       */
+/*  You should have received a copy of the GNU Lesser General Public     */
+/*  License along with this library;                                     */
+/*  if not, see <https://www.gnu.org/licenses/>.                         */
+/* ===================================================================== */
+
 /** @file background.c Documented background module
  *
  * * Julien Lesgourgues, 17.04.2011
@@ -397,7 +416,7 @@ int background_functions(
   /* fluid's time-dependent equation of state parameter */
   double w_fld, dw_over_da, integral_fld;
   /* scalar field quantities */
-  double alpha_scf, theta_scf, y1_scf;
+  double phi, phi_prime;
   /* Since we only know a_prime_over_a after we have rho_tot,
      it is not possible to simply sum up p_tot_prime directly.
      Instead we sum up dp_dloga = p_prime/a_prime_over_a. The formula is
@@ -471,21 +490,21 @@ int background_functions(
 
   /* Scalar field */
   if (pba->has_scf == _TRUE_) {
-    alpha_scf = pvecback_B[pba->index_bi_alpha_scf];
-    theta_scf = pvecback_B[pba->index_bi_theta_scf];
-    y1_scf = pvecback_B[pba->index_bi_y1_scf];
-    pvecback[pba->index_bg_alpha_scf] = alpha_scf; // value of the scalar field Omega_phi
-    pvecback[pba->index_bg_theta_scf] = theta_scf; // value of the scalar field theta_phi
-    pvecback[pba->index_bg_y1_scf] = y1_scf; // value of the scalar field y1_phi
-        pvecback[pba->index_bg_rho_scf] = exp(2.*alpha_scf)*rho_tot/(1.-exp(2.*alpha_scf)); // energy of the scalar field alone
-    pvecback[pba->index_bg_p_scf] = -cos_scf(pba,theta_scf)*pvecback[pba->index_bg_rho_scf]; // pressure of the scalar field
-    pvecback[pba->index_bg_p_prime_scf] = pvecback[pba->index_bg_rho_scf]*(sin_scf(pba,theta_scf)*(-3.*sin_scf(pba,theta_scf) + y1_scf) + 3.*cos_scf(pba,theta_scf)*(1.-cos_scf(pba,theta_scf)));
+    phi = pvecback_B[pba->index_bi_phi_scf];
+    phi_prime = pvecback_B[pba->index_bi_phi_prime_scf];
+    pvecback[pba->index_bg_phi_scf] = phi; // value of the scalar field phi
+    pvecback[pba->index_bg_phi_prime_scf] = phi_prime; // value of the scalar field phi derivative wrt conformal time
+    pvecback[pba->index_bg_V_scf] = V_scf(pba,phi); //V_scf(pba,phi); //write here potential as function of phi
+    pvecback[pba->index_bg_dV_scf] = dV_scf(pba,phi); // dV_scf(pba,phi); //potential' as function of phi
+    pvecback[pba->index_bg_ddV_scf] = ddV_scf(pba,phi); // ddV_scf(pba,phi); //potential'' as function of phi
+    pvecback[pba->index_bg_rho_scf] = (phi_prime*phi_prime/(2*a*a) + V_scf(pba,phi))/3.; // energy of the scalar field. The field units are set automatically by setting the initial conditions
+    pvecback[pba->index_bg_p_scf] =(phi_prime*phi_prime/(2*a*a) - V_scf(pba,phi))/3.; // pressure of the scalar field
     rho_tot += pvecback[pba->index_bg_rho_scf];
     p_tot += pvecback[pba->index_bg_p_scf];
-    dp_dloga += pvecback[pba->index_bg_p_prime_scf];
+    dp_dloga += 0.0; /** <-- This depends on a_prime_over_a, so we cannot add it now! */
     //divide relativistic & nonrelativistic (not very meaningful for oscillatory models)
-    //rho_r += 3.*pvecback[pba->index_bg_p_scf]; //field pressure contributes radiation
-    //rho_m += pvecback[pba->index_bg_rho_scf] - 3.* pvecback[pba->index_bg_p_scf]; //the rest contributes matter
+    rho_r += 3.*pvecback[pba->index_bg_p_scf]; //field pressure contributes radiation
+    rho_m += pvecback[pba->index_bg_rho_scf] - 3.* pvecback[pba->index_bg_p_scf]; //the rest contributes matter
     //printf(" a= %e, Omega_scf = %f, \n ",a, pvecback[pba->index_bg_rho_scf]/rho_tot );
   }
 
@@ -539,16 +558,21 @@ int background_functions(
   /* fluid with w(a) and constant cs2 */
   if (pba->has_fld == _TRUE_) {
 
-    /* get rho_fld from vector of integrated variables */
-    pvecback[pba->index_bg_rho_fld] = pvecback_B[pba->index_bi_rho_fld];
-
-    /* get w_fld from dedicated function */
+    /* get w_fld and the integral of 3(1+w_fld)/a from dedicated function */
     class_call(background_w_fld(pba,a,&w_fld,&dw_over_da,&integral_fld), pba->error_message, pba->error_message);
     pvecback[pba->index_bg_w_fld] = w_fld;
 
-    // Obsolete: at the beginning, we had here the analytic integral solution corresponding to the case w=w0+w1(1-a/a0):
-    // pvecback[pba->index_bg_rho_fld] = pba->Omega0_fld * pow(pba->H0,2) / pow(a,3.*(1.+pba->w0_fld+pba->wa_fld)) * exp(3.*pba->wa_fld*(a-1.));
-    // But now everthing is integrated numerically for a given w_fld(a) defined in the function background_w_fld.
+    /* get rho_fld from the analytic integral when background_w_fld()
+       provides one (CLP), and otherwise from the vector of integrated
+       variables. The analytic integral gives rho_fld(a_0) = Omega0_fld
+       H0^2 exactly. The numerical integration only gives it up to the
+       integration error, which can be large when w(a) varies fast. */
+    if (pba->fluid_equation_of_state == CLP) {
+      pvecback[pba->index_bg_rho_fld] = pba->Omega0_fld * pow(pba->H0,2) * exp(integral_fld);
+    }
+    else {
+      pvecback[pba->index_bg_rho_fld] = pvecback_B[pba->index_bi_rho_fld];
+    }
 
     rho_tot += pvecback[pba->index_bg_rho_fld];
     p_tot += w_fld * pvecback[pba->index_bg_rho_fld];
@@ -589,6 +613,12 @@ int background_functions(
 
   /* Derivative of total pressure w.r.t. conformal time */
   pvecback[pba->index_bg_p_tot_prime] = a*pvecback[pba->index_bg_H]*dp_dloga;
+  if (pba->has_scf == _TRUE_) {
+    /** The contribution of scf was not added to dp_dloga, add p_scf_prime here: */
+    pvecback[pba->index_bg_p_prime_scf] = pvecback[pba->index_bg_phi_prime_scf]*
+      (-pvecback[pba->index_bg_phi_prime_scf]*pvecback[pba->index_bg_H]/a-2./3.*pvecback[pba->index_bg_dV_scf]);
+    pvecback[pba->index_bg_p_tot_prime] += pvecback[pba->index_bg_p_prime_scf];
+  }
 
   /** - compute critical density */
   rho_crit = rho_tot-pba->K/a/a;
@@ -788,6 +818,153 @@ int background_varconst_of_z(
 }
 
 /**
+ * Subroutine for formatting background output
+ *
+ * @param pba                  Input: pointer to background structure
+ * @param titles               Ouput: name of columns when printing the background table
+ * @return the error status
+ */
+
+int background_output_titles(
+                             struct background * pba,
+                             char titles[_MAXTITLESTRINGLENGTH_]
+                             ) {
+
+  /** - Length of the column title should be less than _OUTPUTPRECISION_+6
+      to be indented correctly, but it can be as long as . */
+  int n;
+  char tmp[40];
+
+  class_store_columntitle(titles,"z",_TRUE_);
+  class_store_columntitle(titles,"proper time [Gyr]",_TRUE_);
+  class_store_columntitle(titles,"conf. time [Mpc]",_TRUE_);
+  class_store_columntitle(titles,"H [1/Mpc]",_TRUE_);
+  class_store_columntitle(titles,"comov. dist.",_TRUE_);
+  class_store_columntitle(titles,"ang.diam.dist.",_TRUE_);
+  class_store_columntitle(titles,"lum. dist.",_TRUE_);
+  class_store_columntitle(titles,"comov.snd.hrz.",_TRUE_);
+  class_store_columntitle(titles,"(.)rho_g",_TRUE_);
+  class_store_columntitle(titles,"(.)rho_b",_TRUE_);
+  class_store_columntitle(titles,"(.)rho_cdm",pba->has_cdm);
+  class_store_columntitle(titles,"(.)rho_idm",pba->has_idm);
+  if (pba->has_ncdm == _TRUE_) {
+    for (n=0; n<pba->N_ncdm; n++) {
+      class_sprintf(tmp,"(.)rho_ncdm[%d]",n);
+      class_store_columntitle(titles,tmp,_TRUE_);
+      class_sprintf(tmp,"(.)p_ncdm[%d]",n);
+      class_store_columntitle(titles,tmp,_TRUE_);
+    }
+  }
+  class_store_columntitle(titles,"(.)rho_lambda",pba->has_lambda);
+  class_store_columntitle(titles,"(.)rho_fld",pba->has_fld);
+  class_store_columntitle(titles,"(.)w_fld",pba->has_fld);
+  class_store_columntitle(titles,"(.)rho_ur",pba->has_ur);
+  class_store_columntitle(titles,"(.)rho_idr",pba->has_idr);
+  class_store_columntitle(titles,"(.)rho_crit",_TRUE_);
+  class_store_columntitle(titles,"(.)rho_dcdm",pba->has_dcdm);
+  class_store_columntitle(titles,"(.)rho_dr",pba->has_dr);
+
+  class_store_columntitle(titles,"(.)rho_scf",pba->has_scf);
+  class_store_columntitle(titles,"(.)p_scf",pba->has_scf);
+  class_store_columntitle(titles,"(.)p_prime_scf",pba->has_scf);
+  class_store_columntitle(titles,"phi_scf",pba->has_scf);
+  class_store_columntitle(titles,"phi'_scf",pba->has_scf);
+  class_store_columntitle(titles,"V_scf",pba->has_scf);
+  class_store_columntitle(titles,"V'_scf",pba->has_scf);
+  class_store_columntitle(titles,"V''_scf",pba->has_scf);
+
+  class_store_columntitle(titles,"(.)rho_tot",_TRUE_);
+  class_store_columntitle(titles,"(.)p_tot",_TRUE_);
+  class_store_columntitle(titles,"(.)p_tot_prime",_TRUE_);
+
+  class_store_columntitle(titles,"Omega_r(z)",_TRUE_);
+  class_store_columntitle(titles,"Omega_m(z)",_TRUE_);
+
+  class_store_columntitle(titles,"gr.fac. D",_TRUE_);
+  class_store_columntitle(titles,"gr.fac. f",_TRUE_);
+
+  class_store_columntitle(titles,"rel. alpha",pba->has_varconst);
+  class_store_columntitle(titles,"rel. m_e",pba->has_varconst);
+
+  return _SUCCESS_;
+}
+
+/**
+ * Subroutine for writing the background output
+ *
+ * @param pba                  Input: pointer to background structure
+ * @param data                 Ouput: 1d array storing all the background table
+ * @return the error status
+ */
+
+int background_output_data(
+                           struct background *pba,
+                           double *data
+                           ) {
+
+  int index_tau, storeidx, n;
+  double *dataptr, *pvecback;
+
+  /** Stores quantities */
+  for (index_tau=0; index_tau<pba->bt_size; index_tau++) {
+    dataptr = data + index_tau*pba->number_of_titles;
+    pvecback = pba->background_table + index_tau*pba->bg_size;
+    storeidx = 0;
+
+    class_store_double(dataptr,1./pvecback[pba->index_bg_a]-1.,_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_time]/_Gyr_over_Mpc_,_TRUE_,storeidx);
+    class_store_double(dataptr,pba->conformal_age-pvecback[pba->index_bg_conf_distance],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_H],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_conf_distance],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_ang_distance],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_lum_distance],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_rs],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_g],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_b],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_cdm],pba->has_cdm,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_idm],pba->has_idm,storeidx);
+    if (pba->has_ncdm == _TRUE_) {
+      for (n=0; n<pba->N_ncdm; n++) {
+        class_store_double(dataptr,pvecback[pba->index_bg_rho_ncdm1+n],_TRUE_,storeidx);
+        class_store_double(dataptr,pvecback[pba->index_bg_p_ncdm1+n],_TRUE_,storeidx);
+      }
+    }
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_lambda],pba->has_lambda,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_fld],pba->has_fld,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_w_fld],pba->has_fld,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_ur],pba->has_ur,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_idr],pba->has_idr,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_crit],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_dcdm],pba->has_dcdm,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_dr],pba->has_dr,storeidx);
+
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_scf],pba->has_scf,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_p_scf],pba->has_scf,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_p_prime_scf],pba->has_scf,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_phi_scf],pba->has_scf,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_phi_prime_scf],pba->has_scf,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_V_scf],pba->has_scf,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_dV_scf],pba->has_scf,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_ddV_scf],pba->has_scf,storeidx);
+
+    class_store_double(dataptr,pvecback[pba->index_bg_rho_tot],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_p_tot],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_p_tot_prime],_TRUE_,storeidx);
+
+    class_store_double(dataptr,pvecback[pba->index_bg_Omega_r],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_Omega_m],_TRUE_,storeidx);
+
+    class_store_double(dataptr,pvecback[pba->index_bg_D],_TRUE_,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_f],_TRUE_,storeidx);
+
+    class_store_double(dataptr,pvecback[pba->index_bg_varc_alpha],pba->has_varconst,storeidx);
+    class_store_double(dataptr,pvecback[pba->index_bg_varc_me],pba->has_varconst,storeidx);
+  }
+
+  return _SUCCESS_;
+}
+
+/**
  * Initialize the background structure, and in particular the
  * background interpolation table.
  *
@@ -802,6 +979,11 @@ int background_init(
                     ) {
 
   /** Summary: */
+
+  /** - not allocated until this function succeeds: input_prepare_pk_eq() runs background_init() and
+      background_free_noinput() on this structure, which leaves the flag set, and if it stayed set after
+      an error here, the caller would free the tables that the error path below has already freed */
+  pba->is_allocated = _FALSE_;
 
   /** - write class version */
   if (pba->background_verbose > 0) {
@@ -825,20 +1007,32 @@ int background_init(
              pba->error_message,
              pba->error_message);
 
-  /** - integrate the background over log(a), allocate and fill the background table */
-  class_call(background_solve(ppr,pba),
-             pba->error_message,
-             pba->error_message);
+  /** - integrate the background over log(a), allocate and fill the background table.
+      From here on, an error frees the tables: pba->is_allocated is still false, so the caller will not. */
+  pba->tau_table = NULL;
+  pba->z_table = NULL;
+  pba->loga_table = NULL;
+  pba->d2tau_dz2_table = NULL;
+  pba->d2z_dtau2_table = NULL;
+  pba->background_table = NULL;
+  pba->d2background_dloga2_table = NULL;
+
+  class_call_except(background_solve(ppr,pba),
+                    pba->error_message,
+                    pba->error_message,
+                    background_free_noinput(pba));
 
   /** - find and store a few derived parameters at radiation-matter equality */
-  class_call(background_find_equality(ppr,pba),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(background_find_equality(ppr,pba),
+                    pba->error_message,
+                    pba->error_message,
+                    background_free_noinput(pba));
 
   /* - write a summary of the budget of the universe */
-  class_call(background_output_budget(pba),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(background_output_budget(pba),
+                    pba->error_message,
+                    pba->error_message,
+                    background_free_noinput(pba));
 
   pba->is_allocated = _TRUE_;
 
@@ -966,6 +1160,8 @@ int background_indices(
   int index_bg;
   /* a running index for the vector of background quantities to be integrated */
   int index_bi;
+  /* a string used to test the function background_output_titles() and count the number of entries */
+  char background_titles[_MAXTITLESTRINGLENGTH_]={0};
 
   /** - initialize all flags: which species are present? */
 
@@ -1058,9 +1254,11 @@ int background_indices(
   class_define_index(pba->index_bg_rho_dr,pba->has_dr,index_bg,1);
 
   /* - indices for scalar field */
-  class_define_index(pba->index_bg_alpha_scf,pba->has_scf,index_bg,1);
-  class_define_index(pba->index_bg_theta_scf,pba->has_scf,index_bg,1);
-  class_define_index(pba->index_bg_y1_scf,pba->has_scf,index_bg,1);
+  class_define_index(pba->index_bg_phi_scf,pba->has_scf,index_bg,1);
+  class_define_index(pba->index_bg_phi_prime_scf,pba->has_scf,index_bg,1);
+  class_define_index(pba->index_bg_V_scf,pba->has_scf,index_bg,1);
+  class_define_index(pba->index_bg_dV_scf,pba->has_scf,index_bg,1);
+  class_define_index(pba->index_bg_ddV_scf,pba->has_scf,index_bg,1);
   class_define_index(pba->index_bg_rho_scf,pba->has_scf,index_bg,1);
   class_define_index(pba->index_bg_p_scf,pba->has_scf,index_bg,1);
   class_define_index(pba->index_bg_p_prime_scf,pba->has_scf,index_bg,1);
@@ -1155,12 +1353,12 @@ int background_indices(
   class_define_index(pba->index_bi_rho_dr,pba->has_dr,index_bi,1);
 
   /* -> energy density in fluid */
-  class_define_index(pba->index_bi_rho_fld,pba->has_fld,index_bi,1);
+  /* - fluid density, only when w(a) has no analytic integral (see background_w_fld()) */
+  class_define_index(pba->index_bi_rho_fld,(pba->has_fld == _TRUE_) && (pba->fluid_equation_of_state != CLP),index_bi,1);
 
   /* -> scalar field and its derivative wrt conformal time (Zuma) */
-  class_define_index(pba->index_bi_alpha_scf,pba->has_scf,index_bi,1);
-  class_define_index(pba->index_bi_theta_scf,pba->has_scf,index_bi,1);
-  class_define_index(pba->index_bi_y1_scf,pba->has_scf,index_bi,1);
+  class_define_index(pba->index_bi_phi_scf,pba->has_scf,index_bi,1);
+  class_define_index(pba->index_bi_phi_prime_scf,pba->has_scf,index_bi,1);
 
   /* End of {B} variables */
   pba->bi_B_size = index_bi;
@@ -1177,9 +1375,14 @@ int background_indices(
   class_define_index(pba->index_bi_D,_TRUE_,index_bi,1);
   class_define_index(pba->index_bi_D_prime,_TRUE_,index_bi,1);
 
-
   /* -> end of indices in the vector of variables to integrate */
   pba->bi_size = index_bi;
+
+  /* -> count quantities returned by the function background_output_data() */
+  class_call(background_output_titles(pba,background_titles),
+             pba->error_message,
+             pba->error_message);
+  pba->number_of_titles = get_number_of_titles(background_titles);
 
   return _SUCCESS_;
 
@@ -1873,19 +2076,15 @@ int background_solve(
   /* parameters and workspace for the background_derivs function */
   struct background_parameters_and_workspace bpaw;
   /* vector of quantities to be integrated */
-  double * pvecback_integration;
+  double * pvecback_integration = NULL;
   /* vector of all background quantities */
-  double * pvecback;
+  double * pvecback = NULL;
   /* comoving radius coordinate in Mpc (equal to conformal distance in flat case) */
   double comoving_radius=0.;
   /* conformal distance in Mpc (equal to comoving radius in flat case) */
   double conformal_distance;
-  /* Initial misalignment of scf */
-  double ini_misalignment_scf=0.,fin_misalignment_scf=0.;
 
-  /* evolvers */
-  extern int evolver_rk(EVOLVER_PROTOTYPE);
-  extern int evolver_ndf15(EVOLVER_PROTOTYPE);
+  /* evolver */
   int (*generic_evolver)(EVOLVER_PROTOTYPE) = evolver_ndf15;
 
   /* initial and final loga values */
@@ -1895,7 +2094,7 @@ int background_solve(
   /* indices for the different arrays */
   int index_loga, index_scf;
   /* what parameters are used in the output? */
-  int * used_in_output;
+  int * used_in_output = NULL;
 
   /* index of ncdm species */
   int n_ncdm;
@@ -1909,9 +2108,10 @@ int background_solve(
   class_alloc(pvecback_integration,pba->bi_size*sizeof(double),pba->error_message);
 
   /** - impose initial conditions with background_initial_conditions() */
-  class_call(background_initial_conditions(ppr,pba,pvecback,pvecback_integration,&(loga_ini)),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(background_initial_conditions(ppr,pba,pvecback,pvecback_integration,&(loga_ini)),
+                    pba->error_message,
+                    pba->error_message,
+                    free(pvecback);free(pvecback_integration);free(used_in_output));
 
   /** - Determine output vector */
   loga_final = 0.; // with our conventions, loga is in fact log(a/a_0); we integrate until today, when log(a/a_0) = 0
@@ -1952,27 +2152,35 @@ int background_solve(
       printf("%s\n", "Chose ndf15 as generic_evolver");
     }
     break;
+
+  case rkdp45:
+    generic_evolver = evolver_rkdp45;
+    if (pba->background_verbose > 1) {
+      printf("%s\n", "Chose rkdp45 as generic_evolver");
+    }
+    break;
   }
 
   /** - perform the integration */
-  class_call(generic_evolver(background_derivs,
-                             loga_ini,
-                             loga_final,
-                             pvecback_integration,
-                             used_in_output,
-                             pba->bi_size,
-                             &bpaw,
-                             ppr->tol_background_integration,
-                             ppr->smallest_allowed_variation,
-                             background_timescale, //'evaluate_timescale', required by evolver_rk but not by ndf15
-                             ppr->background_integration_stepsize,
-                             pba->loga_table,
-                             pba->bt_size,
-                             background_sources,
-                             NULL, //'print_variables' in evolver_rk could be set, but, not required
-                             pba->error_message),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(generic_evolver(background_derivs,
+                                    loga_ini,
+                                    loga_final,
+                                    pvecback_integration,
+                                    used_in_output,
+                                    pba->bi_size,
+                                    &bpaw,
+                                    ppr->tol_background_integration,
+                                    ppr->smallest_allowed_variation,
+                                    background_timescale, //'evaluate_timescale', required by evolver_rk but not by ndf15
+                                    ppr->background_integration_stepsize,
+                                    pba->loga_table,
+                                    pba->bt_size,
+                                    background_sources,
+                                    NULL, //'print_variables' in evolver_rk could be set, but, not required
+                                    pba->error_message),
+                    pba->error_message,
+                    pba->error_message,
+                    free(pvecback);free(pvecback_integration);free(used_in_output));
 
   /** - recover some quantities today */
   /* -> age in Gyears */
@@ -2008,35 +2216,38 @@ int background_solve(
   }
 
   /** - fill tables of second derivatives (in view of spline interpolation) */
-  class_call(array_spline_table_lines(pba->z_table,
-                                      pba->bt_size,
-                                      pba->tau_table,
-                                      1,
-                                      pba->d2tau_dz2_table,
-                                      _SPLINE_EST_DERIV_,
-                                      pba->error_message),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(array_spline_table_lines(pba->z_table,
+                                             pba->bt_size,
+                                             pba->tau_table,
+                                             1,
+                                             pba->d2tau_dz2_table,
+                                             _SPLINE_EST_DERIV_,
+                                             pba->error_message),
+                    pba->error_message,
+                    pba->error_message,
+                    free(pvecback);free(pvecback_integration);free(used_in_output));
 
-  class_call(array_spline_table_lines(pba->tau_table,
-                                      pba->bt_size,
-                                      pba->z_table,
-                                      1,
-                                      pba->d2z_dtau2_table,
-                                      _SPLINE_EST_DERIV_,
-                                      pba->error_message),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(array_spline_table_lines(pba->tau_table,
+                                             pba->bt_size,
+                                             pba->z_table,
+                                             1,
+                                             pba->d2z_dtau2_table,
+                                             _SPLINE_EST_DERIV_,
+                                             pba->error_message),
+                    pba->error_message,
+                    pba->error_message,
+                    free(pvecback);free(pvecback_integration);free(used_in_output));
 
-  class_call(array_spline_table_lines(pba->loga_table,
-                                      pba->bt_size,
-                                      pba->background_table,
-                                      pba->bg_size,
-                                      pba->d2background_dloga2_table,
-                                      _SPLINE_EST_DERIV_,
-                                      pba->error_message),
-             pba->error_message,
-             pba->error_message);
+  class_call_except(array_spline_table_lines(pba->loga_table,
+                                             pba->bt_size,
+                                             pba->background_table,
+                                             pba->bg_size,
+                                             pba->d2background_dloga2_table,
+                                             _SPLINE_EST_DERIV_,
+                                             pba->error_message),
+                    pba->error_message,
+                    pba->error_message,
+                    free(pvecback);free(pvecback_integration);free(used_in_output));
 
   /** - compute remaining "related parameters" */
 
@@ -2068,31 +2279,19 @@ int background_solve(
       printf("     -> Omega_ini_dcdm/Omega_b = %f\n",pba->Omega_ini_dcdm/pba->Omega0_b);
     }
     if (pba->has_scf == _TRUE_) {
-        printf(" -> Scalar field details:\n");
-        printf(" -> Omega_scf = %g, wished %g\n", exp(2.*pvecback[pba->index_bg_alpha_scf]), pba->Omega0_scf);
-        printf(" -> Mass_scf = %1.2e [eV], %1.2e [1/Mpc], %1.2e [H_0]\n", 3.19696e-30*pvecback[pba->index_bg_y1_scf]*pvecback[pba->index_bg_H], 0.5*pvecback[pba->index_bg_y1_scf]*pvecback[pba->index_bg_H], 0.5*pvecback[pba->index_bg_y1_scf]);
-        printf("    -> wished = %1.2e [eV]\n", pow(10.,pba->scf_parameters[0]));
-        printf(" -> lambda_scf = %1.2e\n",pba->scf_parameters[1]);
-        if (pba->scf_parameters[1] > 0.){
-          ini_misalignment_scf = pba->y1_ini_scf*exp(-pba->alpha_ini_scf)*
-          pow(1.-pba->scf_parameters[1]*exp(2.*pba->alpha_ini_scf)*(1.+cos_scf(pba,pba->theta_ini_scf))/pow(pba->y1_ini_scf,2.),0.5)/pow(2.*pba->scf_parameters[1],0.5);
-          fin_misalignment_scf = pvecback[pba->index_bg_y1_scf]*exp(-pvecback[pba->index_bg_alpha_scf])*
-            pow(1.-pba->scf_parameters[1]*exp(2.*pvecback[pba->index_bg_alpha_scf])*(1.+cos_scf(pba,pvecback[pba->index_bg_theta_scf]))/pow(pvecback[pba->index_bg_y1_scf],2.),0.5)/pow(2.*pba->scf_parameters[1],0.5);
-          printf("    Initial field misalignment:\n");
-          printf("     -> phi_ini/f = %1.2e [Rad], %1.2e [Deg]\n",2.*atan(ini_misalignment_scf), 2.*atan(ini_misalignment_scf)*180./_PI_);
-          printf("    Final field misalignment:\n");
-          printf("     -> phi_ini/f = %1.2e [Rad], %1.2e [Deg]\n",2.*atan(fin_misalignment_scf), 2.*atan(fin_misalignment_scf)*180./_PI_);
-          printf("    Cosmic field excursion:\n");
-          printf("     -> Delta phi/f = %1.2e [Rad], %1.2e [Deg]\n",2.*atan(fin_misalignment_scf)-2.*atan(ini_misalignment_scf), 2.*atan(fin_misalignment_scf)*180./_PI_ - 2.*atan(ini_misalignment_scf)*180./_PI_);
-         }
-         printf("    Final equation of state w0_scf and derivative wa0_scf:\n");
-         printf("     -> w0_scf = %1.2e\n",-cos(pvecback[pba->index_bg_theta_scf]));
-         printf("     -> wa0_scf = %1.2e\n",-sin(pvecback[pba->index_bg_theta_scf])*(3.*sin(pvecback[pba->index_bg_theta_scf])
-                       -pvecback[pba->index_bg_y1_scf]*pow(1.-pba->scf_parameters[1]*exp(2.*pvecback[pba->index_bg_alpha_scf])*(1.+cos(pvecback[pba->index_bg_theta_scf]))/pow(pvecback[pba->index_bg_y1_scf],2.),0.5)));
-    }
-    if (pba->has_lambda == _TRUE_) {
-      printf("    -> Omega_Lambda = %g, wished %g\n",
+      printf("    Scalar field details:\n");
+      printf("     -> Omega_scf = %g, wished %g\n",
+             pba->background_table[(pba->bt_size-1)*pba->bg_size+pba->index_bg_rho_scf]/pba->background_table[(pba->bt_size-1)*pba->bg_size+pba->index_bg_rho_crit], pba->Omega0_scf);
+      if (pba->has_lambda == _TRUE_) {
+        printf("     -> Omega_Lambda = %g, wished %g\n",
                pba->background_table[(pba->bt_size-1)*pba->bg_size+pba->index_bg_rho_lambda]/pba->background_table[(pba->bt_size-1)*pba->bg_size+pba->index_bg_rho_crit], pba->Omega0_lambda);
+      }
+      printf("     -> parameters: [lambda, alpha, A, B] = \n");
+      printf("                    [");
+      for (index_scf=0; index_scf<pba->scf_parameters_size-1; index_scf++) {
+        printf("%.3f, ",pba->scf_parameters[index_scf]);
+      }
+      printf("%.3f]\n",pba->scf_parameters[pba->scf_parameters_size-1]);
     }
   }
 
@@ -2115,6 +2314,9 @@ int background_solve(
       pba->Omega0_nfsm += pba->Omega0_ncdm[n_ncdm];
     }
   }
+
+  /* Store the size of the vector returned by background_output_data() */
+  pba->data_size = pba->number_of_titles * pba->bt_size;
 
   free(pvecback);
   free(pvecback_integration);
@@ -2244,7 +2446,7 @@ int background_initial_conditions(
     }
   }
 
-  if (pba->has_fld == _TRUE_) {
+  if ((pba->has_fld == _TRUE_) && (pba->fluid_equation_of_state != CLP)) {
 
     /* rho_fld today */
     rho_fld_today = pba->Omega0_fld * pow(pba->H0,2);
@@ -2272,9 +2474,31 @@ int background_initial_conditions(
    * - is rho_ur all there is early on?
    */
   if (pba->has_scf == _TRUE_) {
-    pvecback_integration[pba->index_bi_alpha_scf] = pba->alpha_ini_scf;
-    pvecback_integration[pba->index_bi_theta_scf] = pba->theta_ini_scf;
-    pvecback_integration[pba->index_bi_y1_scf] = pba->y1_ini_scf;
+    scf_lambda = pba->scf_parameters[0];
+    if (pba->attractor_ic_scf == _TRUE_) {
+      pvecback_integration[pba->index_bi_phi_scf] = -1/scf_lambda*
+        log(rho_rad*4./(3*pow(scf_lambda,2)-12))*pba->phi_ini_scf;
+      if (3.*pow(scf_lambda,2)-12. < 0) {
+        /** - --> If there is no attractor solution for scf_lambda, assign some value. Otherwise would give a nan.*/
+        pvecback_integration[pba->index_bi_phi_scf] = 1./scf_lambda;//seems to do the work
+        if (pba->background_verbose > 0) {
+          printf(" No attractor IC for lambda = %.3e ! \n ",scf_lambda);
+        }
+      }
+      pvecback_integration[pba->index_bi_phi_prime_scf] = 2.*a*sqrt(V_scf(pba,pvecback_integration[pba->index_bi_phi_scf]))*pba->phi_prime_ini_scf;
+    }
+    else {
+      printf("Not using attractor initial conditions\n");
+      /** - --> If no attractor initial conditions are assigned, gets the provided ones. */
+      pvecback_integration[pba->index_bi_phi_scf] = pba->phi_ini_scf;
+      pvecback_integration[pba->index_bi_phi_prime_scf] = pba->phi_prime_ini_scf;
+    }
+    class_test(!isfinite(pvecback_integration[pba->index_bi_phi_scf]) ||
+               !isfinite(pvecback_integration[pba->index_bi_phi_scf]),
+               pba->error_message,
+               "initial phi = %e phi_prime = %e -> check initial conditions",
+               pvecback_integration[pba->index_bi_phi_scf],
+               pvecback_integration[pba->index_bi_phi_scf]);
   }
 
   /* Infer pvecback from pvecback_integration */
@@ -2395,153 +2619,6 @@ int background_find_equality(
 
 }
 
-
-/**
- * Subroutine for formatting background output
- *
- * @param pba                  Input: pointer to background structure
- * @param titles               Ouput: name of columns when printing the background table
- * @return the error status
- */
-
-int background_output_titles(
-                             struct background * pba,
-                             char titles[_MAXTITLESTRINGLENGTH_]
-                             ) {
-
-  /** - Length of the column title should be less than _OUTPUTPRECISION_+6
-      to be indented correctly, but it can be as long as . */
-  int n;
-  char tmp[40];
-
-  class_store_columntitle(titles,"z",_TRUE_);
-  class_store_columntitle(titles,"proper time [Gyr]",_TRUE_);
-  class_store_columntitle(titles,"conf. time [Mpc]",_TRUE_);
-  class_store_columntitle(titles,"H [1/Mpc]",_TRUE_);
-  class_store_columntitle(titles,"comov. dist.",_TRUE_);
-  class_store_columntitle(titles,"ang.diam.dist.",_TRUE_);
-  class_store_columntitle(titles,"lum. dist.",_TRUE_);
-  class_store_columntitle(titles,"comov.snd.hrz.",_TRUE_);
-  class_store_columntitle(titles,"(.)rho_g",_TRUE_);
-  class_store_columntitle(titles,"(.)rho_b",_TRUE_);
-  class_store_columntitle(titles,"(.)rho_cdm",pba->has_cdm);
-  class_store_columntitle(titles,"(.)rho_idm",pba->has_idm);
-  if (pba->has_ncdm == _TRUE_) {
-    for (n=0; n<pba->N_ncdm; n++) {
-      class_sprintf(tmp,"(.)rho_ncdm[%d]",n);
-      class_store_columntitle(titles,tmp,_TRUE_);
-      class_sprintf(tmp,"(.)p_ncdm[%d]",n);
-      class_store_columntitle(titles,tmp,_TRUE_);
-    }
-  }
-  class_store_columntitle(titles,"(.)rho_lambda",pba->has_lambda);
-  class_store_columntitle(titles,"(.)rho_fld",pba->has_fld);
-  class_store_columntitle(titles,"(.)w_fld",pba->has_fld);
-  class_store_columntitle(titles,"(.)rho_ur",pba->has_ur);
-  class_store_columntitle(titles,"(.)rho_idr",pba->has_idr);
-  class_store_columntitle(titles,"(.)rho_crit",_TRUE_);
-  class_store_columntitle(titles,"(.)rho_dcdm",pba->has_dcdm);
-  class_store_columntitle(titles,"(.)rho_dr",pba->has_dr);
-
-  class_store_columntitle(titles,"(.)rho_scf",pba->has_scf);
-  class_store_columntitle(titles,"(.)p_scf",pba->has_scf);
-  class_store_columntitle(titles,"(.)p_prime_scf",pba->has_scf);
-  class_store_columntitle(titles,"alpha_scf",pba->has_scf);
-  class_store_columntitle(titles,"theta_scf",pba->has_scf);
-  class_store_columntitle(titles,"y1_scf",pba->has_scf);
-
-  class_store_columntitle(titles,"(.)rho_tot",_TRUE_);
-  class_store_columntitle(titles,"(.)p_tot",_TRUE_);
-  class_store_columntitle(titles,"(.)p_tot_prime",_TRUE_);
-
-  class_store_columntitle(titles,"Omega_r(z)",_TRUE_);
-  class_store_columntitle(titles,"Omega_m(z)",_TRUE_);
-
-  class_store_columntitle(titles,"gr.fac. D",_TRUE_);
-  class_store_columntitle(titles,"gr.fac. f",_TRUE_);
-
-  class_store_columntitle(titles,"rel. alpha",pba->has_varconst);
-  class_store_columntitle(titles,"rel. m_e",pba->has_varconst);
-
-  return _SUCCESS_;
-}
-
-/**
- * Subroutine for writing the background output
- *
- * @param pba                  Input: pointer to background structure
- * @param number_of_titles     Input: number of background quantities to print at each time step
- * @param data                 Ouput: 1d array storing all the background table
- * @return the error status
- */
-
-int background_output_data(
-                           struct background *pba,
-                           int number_of_titles,
-                           double *data
-                           ) {
-
-  int index_tau, storeidx, n;
-  double *dataptr, *pvecback;
-
-  /** Stores quantities */
-  for (index_tau=0; index_tau<pba->bt_size; index_tau++) {
-    dataptr = data + index_tau*number_of_titles;
-    pvecback = pba->background_table + index_tau*pba->bg_size;
-    storeidx = 0;
-
-    class_store_double(dataptr,1./pvecback[pba->index_bg_a]-1.,_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_time]/_Gyr_over_Mpc_,_TRUE_,storeidx);
-    class_store_double(dataptr,pba->conformal_age-pvecback[pba->index_bg_conf_distance],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_H],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_conf_distance],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_ang_distance],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_lum_distance],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_rs],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_g],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_b],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_cdm],pba->has_cdm,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_idm],pba->has_idm,storeidx);
-    if (pba->has_ncdm == _TRUE_) {
-      for (n=0; n<pba->N_ncdm; n++) {
-        class_store_double(dataptr,pvecback[pba->index_bg_rho_ncdm1+n],_TRUE_,storeidx);
-        class_store_double(dataptr,pvecback[pba->index_bg_p_ncdm1+n],_TRUE_,storeidx);
-      }
-    }
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_lambda],pba->has_lambda,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_fld],pba->has_fld,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_w_fld],pba->has_fld,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_ur],pba->has_ur,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_idr],pba->has_idr,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_crit],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_dcdm],pba->has_dcdm,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_dr],pba->has_dr,storeidx);
-
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_scf],pba->has_scf,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_p_scf],pba->has_scf,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_p_prime_scf],pba->has_scf,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_alpha_scf],pba->has_scf,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_theta_scf],pba->has_scf,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_y1_scf],pba->has_scf,storeidx);
-
-    class_store_double(dataptr,pvecback[pba->index_bg_rho_tot],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_p_tot],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_p_tot_prime],_TRUE_,storeidx);
-
-    class_store_double(dataptr,pvecback[pba->index_bg_Omega_r],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_Omega_m],_TRUE_,storeidx);
-
-    class_store_double(dataptr,pvecback[pba->index_bg_D],_TRUE_,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_f],_TRUE_,storeidx);
-
-    class_store_double(dataptr,pvecback[pba->index_bg_varc_alpha],pba->has_varconst,storeidx);
-    class_store_double(dataptr,pvecback[pba->index_bg_varc_me],pba->has_varconst,storeidx);
-  }
-
-  return _SUCCESS_;
-}
-
-
 /**
  * Subroutine evaluating the derivative with respect to loga
  * of quantities which are integrated (tau, t, etc).
@@ -2583,7 +2660,7 @@ int background_derivs(
 
   struct background_parameters_and_workspace * pbpaw;
   struct background * pba;
-  double * pvecback, a, H, rho_M, w_tot;
+  double * pvecback, a, H, rho_M;
 
   pbpaw = parameters_and_workspace;
   pba =  pbpaw->pba;
@@ -2636,19 +2713,16 @@ int background_derivs(
     dy[pba->index_bi_rho_dr] = -4.*y[pba->index_bi_rho_dr]+pba->Gamma_dcdm/H*y[pba->index_bi_rho_dcdm];
   }
 
-  if (pba->has_fld == _TRUE_) {
-    /** - Compute fld density \f$ d\rho/dloga = -3 (1+w_{fld}(a)) \rho \f$ */
+  if ((pba->has_fld == _TRUE_) && (pba->fluid_equation_of_state != CLP)) {
+    /** - Compute fld density \f$ d\rho/dloga = -3 (1+w_{fld}(a)) \rho \f$ (only when w(a) has no analytic integral) */
     dy[pba->index_bi_rho_fld] = -3.*(1.+pvecback[pba->index_bg_w_fld])*y[pba->index_bi_rho_fld];
   }
 
   if (pba->has_scf == _TRUE_) {
-      w_tot = pvecback[pba->index_bg_p_tot]/pvecback[pba->index_bg_rho_tot];
-      /** - Scalar field dark matter EoM */
-      dy[pba->index_bi_alpha_scf] = 1.5*(w_tot + cos_scf(pba,y[pba->index_bi_theta_scf]));
-      
-      dy[pba->index_bi_theta_scf] = -3.*sin_scf(pba,y[pba->index_bi_theta_scf]) + y[pba->index_bi_y1_scf]*pow(1. - pba->scf_parameters[1]*exp(2.*y[pba->index_bi_alpha_scf])*(1. + cos_scf(pba,y[pba->index_bi_theta_scf]))/pow(y[pba->index_bi_y1_scf],2.),0.5);
-      
-      dy[pba->index_bi_y1_scf] = 1.5*(1. + w_tot)*y[pba->index_bi_y1_scf];
+    /** - Scalar field equation: \f$ \phi'' + 2 a H \phi' + a^2 dV = 0 \f$  (note H is wrt cosmological time)
+        written as \f$ d\phi/dlna = phi' / (aH) \f$ and \f$ d\phi'/dlna = -2*phi' - (a/H) dV \f$ */
+    dy[pba->index_bi_phi_scf] = y[pba->index_bi_phi_prime_scf]/a/H;
+    dy[pba->index_bi_phi_prime_scf] = - 2*y[pba->index_bi_phi_prime_scf] - a*dV_scf(pba,y[pba->index_bi_phi_scf])/H ;
   }
 
   return _SUCCESS_;
@@ -2866,22 +2940,126 @@ int background_output_budget(
 }
 
 /**
- * Scalar field potential
+ * Scalar field potential and its derivatives with respect to the field _scf
+ * For Albrecht & Skordis model: 9908085
+ * - \f$ V = V_{p_{scf}}*V_{e_{scf}} \f$
+ * - \f$ V_e =  \exp(-\lambda \phi) \f$ (exponential)
+ * - \f$ V_p = (\phi - B)^\alpha + A \f$ (polynomial bump)
+ *
+ * TODO:
+ * - Add some functionality to include different models/potentials (tuning would be difficult, though)
+ * - Generalize to Kessence/Horndeski/PPF and/or couplings
+ * - A default module to numerically compute the derivatives when no analytic functions are given should be added.
+ * - Numerical derivatives may further serve as a consistency check.
+ *
+ */
+
+/**
+ *
+ * The units of phi, tau in the derivatives and the potential V are the following:
+ * - phi is given in units of the reduced Planck mass \f$ m_{pl} = (8 \pi G)^{(-1/2)}\f$
+ * - tau in the derivative is given in units of Mpc.
+ * - the potential \f$ V(\phi) \f$ is given in units of \f$ m_{pl}^2/Mpc^2 \f$.
+ * With this convention, we have
+ * \f$ \rho^{class} = (8 \pi G)/3 \rho^{physical} = 1/(3 m_{pl}^2) \rho^{physical} = 1/3 * [ 1/(2a^2) (\phi')^2 + V(\phi) ] \f$
+ and \f$ \rho^{class} \f$ has the proper dimension \f$ Mpc^-2 \f$.
 */
 
-/** Cosine and sine modified functions to kill oscillations with a very high frequency */
-double cos_scf(struct background *pba,
-         double theta_phi
-         ) {
-  double theta_thresh = 1.e2;
-    double theta_tol = 1.;//1.e-2;
-  return 0.5*(1.-tanh(theta_tol*(theta_phi*theta_phi-theta_thresh*theta_thresh)))*cos(theta_phi);
+double V_e_scf(struct background *pba,
+               double phi
+               ) {
+  double scf_lambda = pba->scf_parameters[0];
+  //  double scf_alpha  = pba->scf_parameters[1];
+  //  double scf_A      = pba->scf_parameters[2];
+  //  double scf_B      = pba->scf_parameters[3];
+
+  return  exp(-scf_lambda*phi);
 }
 
-double sin_scf(struct background *pba,
-         double theta_phi
-         ) {
-  double theta_thresh = 1.e2;
-    double theta_tol = 1.;//1.e-2;
-  return 0.5*(1.-tanh(theta_tol*(theta_phi*theta_phi-theta_thresh*theta_thresh)))*sin(theta_phi);
+double dV_e_scf(struct background *pba,
+                double phi
+                ) {
+  double scf_lambda = pba->scf_parameters[0];
+  //  double scf_alpha  = pba->scf_parameters[1];
+  //  double scf_A      = pba->scf_parameters[2];
+  //  double scf_B      = pba->scf_parameters[3];
+
+  return -scf_lambda*V_e_scf(pba,phi);
+}
+
+double ddV_e_scf(struct background *pba,
+                 double phi
+                 ) {
+  double scf_lambda = pba->scf_parameters[0];
+  //  double scf_alpha  = pba->scf_parameters[1];
+  //  double scf_A      = pba->scf_parameters[2];
+  //  double scf_B      = pba->scf_parameters[3];
+
+  return pow(-scf_lambda,2)*V_e_scf(pba,phi);
+}
+
+
+/** parameters and functions for the polynomial coefficient
+ * \f$ V_p = (\phi - B)^\alpha + A \f$(polynomial bump)
+ *
+ * double scf_alpha = 2;
+ *
+ * double scf_B = 34.8;
+ *
+ * double scf_A = 0.01; (values for their Figure 2)
+ */
+
+double V_p_scf(
+               struct background *pba,
+               double phi) {
+  //  double scf_lambda = pba->scf_parameters[0];
+  double scf_alpha  = pba->scf_parameters[1];
+  double scf_A      = pba->scf_parameters[2];
+  double scf_B      = pba->scf_parameters[3];
+
+  return  pow(phi - scf_B,  scf_alpha) +  scf_A;
+}
+
+double dV_p_scf(
+                struct background *pba,
+                double phi) {
+
+  //  double scf_lambda = pba->scf_parameters[0];
+  double scf_alpha  = pba->scf_parameters[1];
+  //  double scf_A      = pba->scf_parameters[2];
+  double scf_B      = pba->scf_parameters[3];
+
+  return   scf_alpha*pow(phi -  scf_B,  scf_alpha - 1);
+}
+
+double ddV_p_scf(
+                 struct background *pba,
+                 double phi) {
+  //  double scf_lambda = pba->scf_parameters[0];
+  double scf_alpha  = pba->scf_parameters[1];
+  //  double scf_A      = pba->scf_parameters[2];
+  double scf_B      = pba->scf_parameters[3];
+
+  return  scf_alpha*(scf_alpha - 1.)*pow(phi -  scf_B,  scf_alpha - 2);
+}
+
+/** Fianlly we can obtain the overall potential \f$ V = V_p*V_e \f$
+ */
+
+double V_scf(
+             struct background *pba,
+             double phi) {
+  return  V_e_scf(pba,phi)*V_p_scf(pba,phi);
+}
+
+double dV_scf(
+              struct background *pba,
+              double phi) {
+  return dV_e_scf(pba,phi)*V_p_scf(pba,phi) + V_e_scf(pba,phi)*dV_p_scf(pba,phi);
+}
+
+double ddV_scf(
+               struct background *pba,
+               double phi) {
+  return ddV_e_scf(pba,phi)*V_p_scf(pba,phi) + 2*dV_e_scf(pba,phi)*dV_p_scf(pba,phi) + V_e_scf(pba,phi)*ddV_p_scf(pba,phi);
 }

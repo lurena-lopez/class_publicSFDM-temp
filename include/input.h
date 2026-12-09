@@ -302,6 +302,7 @@ extern "C" {
   int input_find_root(double * xzero,
                       int * fevals,
                       double tol_x_rel,
+                      double tol_F,
                       struct fzerofun_workspace * pfzw,
                       ErrorMsg errmsg);
 
@@ -316,7 +317,8 @@ extern "C" {
                                      ErrorMsg error_message),
                          double x1,
                          double x2,
-                         double xtol,
+                         double xtol_rel,
+                         double ftol,
                          void * param,
                          double * Fx1,
                          double * Fx2,
@@ -436,6 +438,13 @@ extern "C" {
                                        struct background * pba,
                                        struct thermodynamics * pth,
                                        ErrorMsg errmsg);
+
+  int input_select_perturbations_evolver(struct file_content * pfc,
+                                         struct precision * ppr,
+                                         struct background * pba,
+                                         struct thermodynamics * pth,
+                                         struct perturbations * ppt,
+                                         ErrorMsg errmsg);
 
   int input_read_parameters_output(struct file_content * pfc,
                                    struct background * pba,

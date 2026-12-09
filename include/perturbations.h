@@ -91,7 +91,7 @@ enum hierarchies {optimal, tam};
  * maximum number and types of selection function (for bins of matter density or cosmic shear)
  */
 #define _SELECTION_NUM_MAX_ 100
-enum selection_type {gaussian,tophat,dirac};
+enum selection_type {gaussian,tophat,dirac,tabulated};
 
 //@}
 
@@ -490,6 +490,12 @@ struct perturbations
 
   //@{
 
+  int * number_of_titles_class_format; /**< number_of_titles_class_format[index_md] = how many entries are written in the title string in perturbations_output_titles_class_format() for mode index_md */
+  int * number_of_titles_camb_format; /**< number_of_titles_camb_format[index_md] = how many entries are written in the title string in perturbations_output_titles_camb_format() for mode index_md */
+
+  int * data_size_class_format; /**< data_size_class_format[index_md] = size of the data vector returned by perturbations_output_data_at_z_class_format() and perturbations_output_data_at_index_tau_class_format() for mode index_md */
+  int * data_size_camb_format; /**< data_size_camb_format[index_md] = size of the data vector returned by perturbations_output_data_at_z_camb_format() and perturbations_output_data_at_index_tau_camb_format() for mode index_md */
+
   short perturbations_verbose; /**< flag regulating the amount of information sent to standard output (none if set to zero) */
 
   ErrorMsg error_message; /**< zone for writing error messages */
@@ -798,44 +804,51 @@ extern "C" {
                                        double * psource_at_k_and_z
                                        );
 
-  int perturbations_output_data_at_z(
-                                     struct background * pba,
-                                     struct perturbations * ppt,
-                                     enum file_format output_format,
-                                     int index_md,
-                                     double z,
-                                     int number_of_titles,
-                                     double *data
-                                     );
+  int perturbations_output_titles_class_format(
+                                               struct background *pba,
+                                               struct perturbations *ppt,
+                                               int index_md,
+                                               char titles[_MAXTITLESTRINGLENGTH_]
+                                               );
 
-  int perturbations_output_data_at_index_tau(
-                                             struct background * pba,
-                                             struct perturbations * ppt,
-                                             enum file_format output_format,
-                                             int index_md,
-                                             int index_tau,
-                                             int number_of_titles,
-                                             double *data
-                                             );
+  int perturbations_output_titles_camb_format(
+                                              struct background *pba,
+                                              struct perturbations *ppt,
+                                              int index_md,
+                                              char titles[_MAXTITLESTRINGLENGTH_]
+                                              );
 
-  int perturbations_output_data(
-                                struct background * pba,
-                                struct perturbations * ppt,
-                                enum file_format output_format,
-                                int index_md,
-                                double * tkfull,
-                                int number_of_titles,
-                                double *data
-                                );
+  int perturbations_output_data_at_index_tau_class_format(
+                                                          struct background * pba,
+                                                          struct perturbations * ppt,
+                                                          int index_md,
+                                                          int index_tau,
+                                                          double *data
+                                                          );
 
-  int perturbations_output_titles(
-                                  struct background *pba,
-                                  struct perturbations *ppt,
-                                  enum file_format output_format,
-                                  int index_md,
-                                  char titles[_MAXTITLESTRINGLENGTH_]
-                                  );
+  int perturbations_output_data_at_index_tau_camb_format(
+                                                         struct background * pba,
+                                                         struct perturbations * ppt,
+                                                         int index_md,
+                                                         int index_tau,
+                                                         double *data
+                                                         );
 
+  int perturbations_output_data_at_z_class_format(
+                                                  struct background * pba,
+                                                  struct perturbations * ppt,
+                                                  int index_md,
+                                                  double z,
+                                                  double *data
+                                                  );
+
+  int perturbations_output_data_at_z_camb_format(
+                                                 struct background * pba,
+                                                 struct perturbations * ppt,
+                                                 int index_md,
+                                                 double z,
+                                                 double *data
+                                                 );
 
   int perturbations_output_firstline_and_ic_suffix(
                                                    struct perturbations *ppt,
@@ -851,6 +864,10 @@ extern "C" {
                          struct thermodynamics * pth,
                          struct perturbations * ppt
                          );
+
+  int perturbations_free_noinput(
+                                 struct perturbations * ppt
+                                 );
 
   int perturbations_free_input(
                                struct perturbations * ppt
@@ -879,6 +896,48 @@ extern "C" {
                                struct thermodynamics * pth,
                                struct perturbations * ppt
                                );
+
+  // autowrapper: moved here to hide as internal function
+  int perturbations_output_titles(
+                                  struct background *pba,
+                                  struct perturbations *ppt,
+                                  enum file_format output_format,
+                                  int index_md,
+                                  char titles[_MAXTITLESTRINGLENGTH_]
+                                  );
+
+  // autowrapper: moved here to hide as internal function
+  int perturbations_output_data_at_index_tau(
+                                             struct background * pba,
+                                             struct perturbations * ppt,
+                                             enum file_format output_format,
+                                             int index_md,
+                                             int index_tau,
+                                             int number_of_titles,
+                                             double *data
+                                             );
+
+  // autowrapper: moved here to hide as internal function
+  int perturbations_output_data_at_z(
+                                     struct background * pba,
+                                     struct perturbations * ppt,
+                                     enum file_format output_format,
+                                     int index_md,
+                                     double z,
+                                     int number_of_titles,
+                                     double *data
+                                     );
+
+  // autowrapper: moved here to hide as internal function
+  int perturbations_output_data(
+                                struct background * pba,
+                                struct perturbations * ppt,
+                                enum file_format output_format,
+                                int index_md,
+                                double * tkfull,
+                                int number_of_titles,
+                                double *data
+                                );
 
   int perturbations_workspace_init(
                                    struct precision * ppr,
@@ -966,6 +1025,15 @@ extern "C" {
   int perturbations_vector_free(
                                 struct perturbations_vector * pv
                                 );
+
+  int perturbations_solve_free(
+                               struct perturbations * ppt,
+                               int * interval_number_of,
+                               double * interval_limit,
+                               int ** interval_approx,
+                               int interval_number,
+                               struct perturbations_workspace * ppw
+                               );
 
   int perturbations_initial_conditions(
                                        struct precision * ppr,
