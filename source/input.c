@@ -1263,22 +1263,9 @@ int input_get_guess(double *xguess,
       dxdy[index_guess] = 1./a_decay/ba.h/ba.h;
       break;
     case Omega_scf:
-      /* *
-       * This guess is arbitrary, something nice using WKB should be implemented.
-       * Version 2 uses a fit
-       * xguess[index_guess] = 1.77835*pow(ba.Omega0_scf,-2./7.);
-       * dxdy[index_guess] = -0.5081*pow(ba.Omega0_scf,-9./7.)`;
-       * Version 3: use attractor solution
-       * */
-      if (ba.scf_tuning_index == 0){
-        xguess[index_guess] = sqrt(3.0/ba.Omega0_scf);
-        dxdy[index_guess] = -0.5*sqrt(3.0)*pow(ba.Omega0_scf,-1.5);
-      }
-      else{
-        /* Default: take the passed value as xguess and set dxdy to 1. */
-        xguess[index_guess] = ba.scf_parameters[ba.scf_tuning_index];
-        dxdy[index_guess] = 1.;
-      }
+      /* Default: take the passed value as xguess and set dxdy to 1. */
+      xguess[index_guess] = ba.scf_parameters[ba.scf_tuning_index];
+      dxdy[index_guess] = 0.1;
       break;
     case omega_ini_dcdm:
       Omega0_dcdmdr = 1./(ba.h*ba.h);
@@ -2477,7 +2464,8 @@ int input_read_parameters_species(struct file_content * pfc,
   int fileentries;
   int N_ncdm=0, n, entries_read;
   double rho_ncdm;
-  double scf_lambda;
+  double theta_scf=0., y1_scf=0., alpha_scf=0., aosc_scf=0.;
+  double masstohubble_ini_scf=0.;
   double fnu_factor;
   double Omega_tot;
   double sigma_B; // Stefan-Boltzmann constant
@@ -3465,6 +3453,10 @@ int input_read_parameters_species(struct file_content * pfc,
                    "Since you are not using attractor initial conditions, you must specify phi and its derivative phi' as the last two entries in scf_parameters. See explanatory.ini for more details.");
         pba->phi_ini_scf = pba->scf_parameters[pba->scf_parameters_size-2];
         pba->phi_prime_ini_scf = pba->scf_parameters[pba->scf_parameters_size-1];
+        /* Complete set of parameters */
+        pba->theta_ini_scf = pba->scf_parameters[pba->scf_parameters_size-2];
+        pba->y1_ini_scf = pba->scf_parameters[pba->scf_parameters_size-1];
+        pba->alpha_ini_scf = pba->scf_parameters[pba->scf_parameters_size];
       }
     }
 
@@ -3480,11 +3472,44 @@ int input_read_parameters_species(struct file_content * pfc,
     /** 8.b.4) Shooting parameter */
     /* Read */
     class_read_double("scf_shooting_parameter",pba->scf_parameters[pba->scf_tuning_index]);
-    /* Complete set of parameters */
-    scf_lambda = pba->scf_parameters[0];
-    if ((fabs(scf_lambda) < 3.)&&(pba->background_verbose>1)){
-      printf("'scf_lambda' = %e < 3 won't be tracking (for exp quint) unless overwritten by tuning function.",scf_lambda);
-    }
+    /** - Initial attractor conditions for scf variables */
+    /** - If lambda < 0 */
+    if (pba->scf_parameters[1] < 0.){
+        /** - For the initial values of theta_ini and Omega_ini we use the attractor scaling solution during radiation domination */
+        theta_scf = acos(-1./3.);
+        alpha_scf = 0.5*log(-12./pba->scf_parameters[1]);
+        /** - For the initial mass to Hubble ratio we are using the estimation in Eq.(22) of Matos & Urena-Lopez in astro-ph/0006024 [PRD 63.063056, 2001] */
+        /** - Initial value of the mass to Hubble ratio, assuming a_i = 1.e-14 */
+        masstohubble_ini_scf = 1.e-28*pow(pba->scf_parameters[1]/3.-4.,2.)*pow(pba->Omega0_scf/(pba->Omega0_g+pba->Omega0_ur),2.);
+        /** The parameter to be adjusted is y1_scf, and in consequence the scalar field mass is an output value linked to lambda */
+        /** The tuning parameter was adjusted so that it also works with negative values */
+        y1_scf = 2.*masstohubble_ini_scf*(4.5+pba->scf_parameters[pba->scf_tuning_index]);
+      }
+      else{
+        /** - Otherwise: lambda > = 0 */
+        /** - The mass parameter is m = pow(10.,scf_parameters[0]) */
+        masstohubble_ini_scf = 15.64*pow(10.,pba->scf_parameters[0])/(pow(pba->Omega0_g+pba->Omega0_ur,0.5)*pba->H0);
+        /** - First set up the initial value of y_1 = 2m/H (Conversion of the boson mass into initial conditions) */
+        y1_scf = 2.*masstohubble_ini_scf;
+        /** - Find the scale factor at the start of field oscillations */
+        /** - We are using the estimation in Eq.(2.13) of Urena-Lopez & Gonzalez-Morales in arXiv/1511.08195 [JCAP 7.048, 2016] */
+        aosc_scf = pow(1.25*_PI_/(masstohubble_ini_scf*pow(1.+pow(_PI_,2)/36.,0.5)),0.5);
+          
+        if (pba->scf_parameters[1] > 0){ /** - If lambda > 0 */
+            alpha_scf = pba->scf_parameters[pba->scf_tuning_index] //0.5*log(sin(0.5*pba->scf_parameters[pba->scf_tuning_index]))
+            + log(2.*masstohubble_ini_scf)-0.5*log(2.*pba->scf_parameters[1]);
+        }
+        else{
+            /** - Otherwise: lambda = 0 */
+            /** - Calculate pivot value of Omega_phi_init for the calculation of appropriate initial conditions */
+            alpha_scf = pba->scf_parameters[pba->scf_tuning_index]+
+            0.5*log(pba->Omega0_scf*1.e-14/(pow(aosc_scf,3.)*(pba->Omega0_g+pba->Omega0_ur)));
+        }
+      }
+      /** - Finally, set up the initial conditions */
+      pba->theta_ini_scf = theta_scf;
+      pba->y1_ini_scf = y1_scf;
+      pba->alpha_ini_scf = alpha_scf;
   }
 
   return _SUCCESS_;
@@ -6221,10 +6246,13 @@ int input_default_params(struct background *pba,
   pba->scf_parameters_size = 0;
   /** 9.b.2) Initial conditions from attractor solution */
   pba->attractor_ic_scf = _TRUE_;
+  pba->alpha_ini_scf = 0.;
+  pba->theta_ini_scf = 0.;
+  pba->y1_ini_scf = 0.;
   pba->phi_ini_scf = 1;                // MZ: initial conditions are as multiplicative
   pba->phi_prime_ini_scf = 1;          //     factors of the radiation attractor values
   /** 9.b.3) Tuning parameter */
-  pba->scf_tuning_index = 0;
+  pba->scf_tuning_index = 2;
 
   /**
    * Deafult to input_read_parameters_heating

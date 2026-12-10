@@ -121,6 +121,9 @@ struct background
   int scf_tuning_index;    /**< index in scf_parameters used for tuning */
   double phi_ini_scf;      /**< \f$ \phi(t_0) \f$: scalar field initial value */
   double phi_prime_ini_scf;/**< \f$ d\phi(t_0)/d\tau \f$: scalar field initial derivative wrt conformal time */
+  double alpha_ini_scf;        /**< \f$ \Omega_{0 scf} \f$ : scalar field 2*/
+  double theta_ini_scf;       /* Angular internal variable */
+  double y1_ini_scf; /* Second potential variable normalized */
   int scf_parameters_size; /**< size of scf_parameters */
   double varconst_alpha; /**< finestructure constant for varying fundamental constants */
   double varconst_me; /**< electron mass for varying fundamental constants */
@@ -182,6 +185,9 @@ struct background
   int index_bg_V_scf;         /**< scalar field potential V */
   int index_bg_dV_scf;        /**< scalar field potential derivative V' */
   int index_bg_ddV_scf;       /**< scalar field potential second derivative V'' */
+  int index_bg_alpha_scf; /**< scalar field density parameter */
+  int index_bg_theta_scf; /**< scalar field angular variable */
+  int index_bg_y1_scf;     /**< scalar field y_1 variable */
   int index_bg_rho_scf;       /**< scalar field energy density */
   int index_bg_p_scf;         /**< scalar field pressure */
   int index_bg_p_prime_scf;         /**< scalar field pressure */
@@ -261,6 +267,9 @@ struct background
   int index_bi_rho_fld; /**< {B} fluid density */
   int index_bi_phi_scf;       /**< {B} scalar field value */
   int index_bi_phi_prime_scf; /**< {B} scalar field derivative wrt conformal time */
+  int index_bi_alpha_scf; /**< {B} scalar field density parameter */
+  int index_bi_theta_scf; /**< {B} scalar field angular variable */
+  int index_bi_y1_scf; /**< {B} scalar field y_1 */
 
   int index_bi_time;    /**< {C} proper (cosmological) time in Mpc */
   int index_bi_rs;      /**< {C} sound horizon */
@@ -574,6 +583,14 @@ extern "C" {
                  struct background *pba,
                  double phi
                  );
+  /** Scalar field quantities **/
+  double cos_scf(struct background *pba,
+     double theta_phi
+     );
+
+  double sin_scf(struct background *pba,
+     double theta_phi
+     );
 
   /** Coupling between scalar field and matter **/
   double Q_scf(
