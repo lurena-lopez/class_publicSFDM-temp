@@ -4427,8 +4427,8 @@ int perturbations_vector_init(
 
     /* scalar field */
 
-    class_define_index(ppv->index_pt_phi_scf,pba->has_scf,index_pt,1); /* scalar field density */
-    class_define_index(ppv->index_pt_phi_prime_scf,pba->has_scf,index_pt,1); /* scalar field velocity */
+//    class_define_index(ppv->index_pt_phi_scf,pba->has_scf,index_pt,1); /* scalar field density */
+//    class_define_index(ppv->index_pt_phi_prime_scf,pba->has_scf,index_pt,1); /* scalar field velocity */
     class_define_index(ppv->index_pt_delta0_scf,pba->has_scf,index_pt,1); /* scalar field first density contrast */
     class_define_index(ppv->index_pt_delta1_scf,pba->has_scf,index_pt,1); /* scalar field second density contrast */
 
@@ -5079,12 +5079,11 @@ int perturbations_vector_init(
       }
 
       if (pba->has_scf == _TRUE_) {
+//        ppv->y[ppv->index_pt_phi_scf] =
+//          ppw->pv->y[ppw->pv->index_pt_phi_scf];
+//        ppv->y[ppv->index_pt_phi_prime_scf] =
+//          ppw->pv->y[ppw->pv->index_pt_phi_prime_scf];
 
-        ppv->y[ppv->index_pt_phi_scf] =
-          ppw->pv->y[ppw->pv->index_pt_phi_scf];
-
-        ppv->y[ppv->index_pt_phi_prime_scf] =
-          ppw->pv->y[ppw->pv->index_pt_phi_prime_scf];
           ppv->y[ppv->index_pt_delta0_scf] =
           ppw->pv->y[ppw->pv->index_pt_delta0_scf];
           
@@ -6311,10 +6310,10 @@ int perturbations_initial_conditions(struct precision * ppr,
          *  with \f$ c_s^2 = 1 \f$ and w = 1/3 (ASSUMES radiation TRACKING)
          */
 
-        ppw->pv->y[ppw->pv->index_pt_phi_scf] = 0.;
+//        ppw->pv->y[ppw->pv->index_pt_phi_scf] = 0.;
         /*  a*a/k/k/ppw->pvecback[pba->index_bg_phi_prime_scf]*k*ktau_three/4.*1./(4.-6.*(1./3.)+3.*1.) * (ppw->pvecback[pba->index_bg_rho_scf] + ppw->pvecback[pba->index_bg_p_scf])* ppr->curvature_ini * s2_squared; */
 
-        ppw->pv->y[ppw->pv->index_pt_phi_prime_scf] = 0.;
+//        ppw->pv->y[ppw->pv->index_pt_phi_prime_scf] = 0.;
         /* delta_fld expression * rho_scf with the w = 1/3, c_s = 1
            a*a/ppw->pvecback[pba->index_bg_phi_prime_scf]*( - ktau_two/4.*(1.+1./3.)*(4.-3.*1.)/(4.-6.*(1/3.)+3.*1.)*ppw->pvecback[pba->index_bg_rho_scf] - ppw->pvecback[pba->index_bg_dV_scf]*ppw->pv->y[ppw->pv->index_pt_phi_scf])* ppr->curvature_ini * s2_squared; */
           /** - ---> Canonical field (solving for the perturbations):
@@ -11202,11 +11201,11 @@ int perturbations_derivs(double tau,
 
       /** - ----> field value */
 
-        dy[pv->index_pt_phi_scf] = 0; //y[pv->index_pt_phi_prime_scf];
+//        dy[pv->index_pt_phi_scf] = 0; //y[pv->index_pt_phi_prime_scf];
 
       /** - ----> Klein Gordon equation */
 
-        dy[pv->index_pt_phi_prime_scf] =  0;
+//        dy[pv->index_pt_phi_prime_scf] =  0;
         /* - 2.*a_prime_over_a*y[pv->index_pt_phi_prime_scf]
         - metric_continuity*pvecback[pba->index_bg_phi_prime_scf] //  metric_continuity = h'/2
         - (k2 + a2*pvecback[pba->index_bg_ddV_scf])*y[pv->index_pt_phi_scf]; */ //checked

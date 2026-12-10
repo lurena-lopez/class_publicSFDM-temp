@@ -180,11 +180,11 @@ struct background
   int index_bg_rho_dcdm;      /**< dcdm density */
   int index_bg_rho_dr;        /**< dr density */
 
-  int index_bg_phi_scf;       /**< scalar field value */
-  int index_bg_phi_prime_scf; /**< scalar field derivative wrt conformal time */
-  int index_bg_V_scf;         /**< scalar field potential V */
-  int index_bg_dV_scf;        /**< scalar field potential derivative V' */
-  int index_bg_ddV_scf;       /**< scalar field potential second derivative V'' */
+//  int index_bg_phi_scf;       /**< scalar field value */
+//  int index_bg_phi_prime_scf; /**< scalar field derivative wrt conformal time */
+//  int index_bg_V_scf;         /**< scalar field potential V */
+//  int index_bg_dV_scf;        /**< scalar field potential derivative V' */
+//  int index_bg_ddV_scf;       /**< scalar field potential second derivative V'' */
   int index_bg_alpha_scf; /**< scalar field density parameter */
   int index_bg_theta_scf; /**< scalar field angular variable */
   int index_bg_y1_scf;     /**< scalar field y_1 variable */
@@ -265,8 +265,8 @@ struct background
   int index_bi_rho_dcdm;/**< {B} dcdm density */
   int index_bi_rho_dr;  /**< {B} dr density */
   int index_bi_rho_fld; /**< {B} fluid density */
-  int index_bi_phi_scf;       /**< {B} scalar field value */
-  int index_bi_phi_prime_scf; /**< {B} scalar field derivative wrt conformal time */
+//  int index_bi_phi_scf;       /**< {B} scalar field value */
+//  int index_bi_phi_prime_scf; /**< {B} scalar field derivative wrt conformal time */
   int index_bi_alpha_scf; /**< {B} scalar field density parameter */
   int index_bi_theta_scf; /**< {B} scalar field angular variable */
   int index_bi_y1_scf; /**< {B} scalar field y_1 */
