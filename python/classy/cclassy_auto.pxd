@@ -372,6 +372,9 @@ cdef extern from 'class.h':
         int scf_tuning_index
         double phi_ini_scf
         double phi_prime_ini_scf
+        double alpha_ini_scf
+        double theta_ini_scf
+        double y1_ini_scf
         int scf_parameters_size
         double varconst_alpha
         double varconst_me
@@ -406,11 +409,9 @@ cdef extern from 'class.h':
         int index_bg_rho_ur
         int index_bg_rho_dcdm
         int index_bg_rho_dr
-        int index_bg_phi_scf
-        int index_bg_phi_prime_scf
-        int index_bg_V_scf
-        int index_bg_dV_scf
-        int index_bg_ddV_scf
+        int index_bg_alpha_scf
+        int index_bg_theta_scf
+        int index_bg_y1_scf
         int index_bg_rho_scf
         int index_bg_p_scf
         int index_bg_p_prime_scf
@@ -446,8 +447,9 @@ cdef extern from 'class.h':
         int index_bi_rho_dcdm
         int index_bi_rho_dr
         int index_bi_rho_fld
-        int index_bi_phi_scf
-        int index_bi_phi_prime_scf
+        int index_bi_alpha_scf
+        int index_bi_theta_scf
+        int index_bi_y1_scf
         int index_bi_time
         int index_bi_rs
         int index_bi_tau

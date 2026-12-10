@@ -732,6 +732,15 @@ cdef class Ba:
     def phi_prime_ini_scf(self):
         return self._internal_struct.phi_prime_ini_scf
     @property
+    def alpha_ini_scf(self):
+        return self._internal_struct.alpha_ini_scf
+    @property
+    def theta_ini_scf(self):
+        return self._internal_struct.theta_ini_scf
+    @property
+    def y1_ini_scf(self):
+        return self._internal_struct.y1_ini_scf
+    @property
     def scf_parameters_size(self):
         return self._internal_struct.scf_parameters_size
     @property
@@ -834,20 +843,14 @@ cdef class Ba:
     def index_bg_rho_dr(self):
         return self._internal_struct.index_bg_rho_dr
     @property
-    def index_bg_phi_scf(self):
-        return self._internal_struct.index_bg_phi_scf
+    def index_bg_alpha_scf(self):
+        return self._internal_struct.index_bg_alpha_scf
     @property
-    def index_bg_phi_prime_scf(self):
-        return self._internal_struct.index_bg_phi_prime_scf
+    def index_bg_theta_scf(self):
+        return self._internal_struct.index_bg_theta_scf
     @property
-    def index_bg_V_scf(self):
-        return self._internal_struct.index_bg_V_scf
-    @property
-    def index_bg_dV_scf(self):
-        return self._internal_struct.index_bg_dV_scf
-    @property
-    def index_bg_ddV_scf(self):
-        return self._internal_struct.index_bg_ddV_scf
+    def index_bg_y1_scf(self):
+        return self._internal_struct.index_bg_y1_scf
     @property
     def index_bg_rho_scf(self):
         return self._internal_struct.index_bg_rho_scf
@@ -933,11 +936,14 @@ cdef class Ba:
     def index_bi_rho_fld(self):
         return self._internal_struct.index_bi_rho_fld
     @property
-    def index_bi_phi_scf(self):
-        return self._internal_struct.index_bi_phi_scf
+    def index_bi_alpha_scf(self):
+        return self._internal_struct.index_bi_alpha_scf
     @property
-    def index_bi_phi_prime_scf(self):
-        return self._internal_struct.index_bi_phi_prime_scf
+    def index_bi_theta_scf(self):
+        return self._internal_struct.index_bi_theta_scf
+    @property
+    def index_bi_y1_scf(self):
+        return self._internal_struct.index_bi_y1_scf
     @property
     def index_bi_time(self):
         return self._internal_struct.index_bi_time
