@@ -11189,13 +11189,14 @@ int perturbations_derivs(double tau,
 
       /** - ----> field value */
 
-      dy[pv->index_pt_phi_scf] = y[pv->index_pt_phi_prime_scf];
+        dy[pv->index_pt_phi_scf] = 0; //y[pv->index_pt_phi_prime_scf];
 
       /** - ----> Klein Gordon equation */
 
-      dy[pv->index_pt_phi_prime_scf] =  - 2.*a_prime_over_a*y[pv->index_pt_phi_prime_scf]
+        dy[pv->index_pt_phi_prime_scf] =  0;
+        /* - 2.*a_prime_over_a*y[pv->index_pt_phi_prime_scf]
         - metric_continuity*pvecback[pba->index_bg_phi_prime_scf] //  metric_continuity = h'/2
-        - (k2 + a2*pvecback[pba->index_bg_ddV_scf])*y[pv->index_pt_phi_scf]; //checked
+        - (k2 + a2*pvecback[pba->index_bg_ddV_scf])*y[pv->index_pt_phi_scf]; */ //checked
 
     }
 

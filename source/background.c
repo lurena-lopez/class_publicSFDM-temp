@@ -2711,8 +2711,8 @@ int background_derivs(
       
     /** - Scalar field equation: \f$ \phi'' + 2 a H \phi' + a^2 dV = 0 \f$  (note H is wrt cosmological time)
         written as \f$ d\phi/dlna = phi' / (aH) \f$ and \f$ d\phi'/dlna = -2*phi' - (a/H) dV \f$ */
-    dy[pba->index_bi_phi_scf] = 0.;
-    dy[pba->index_bi_phi_prime_scf] = 0.;
+    //dy[pba->index_bi_phi_scf] = 0.;
+    //dy[pba->index_bi_phi_prime_scf] = 0.;
   }
 
   return _SUCCESS_;
