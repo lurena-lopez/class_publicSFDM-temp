@@ -2467,6 +2467,96 @@ class Class(Class_auto):
 
         return (Om_cdm[0] if np.isscalar(z) else Om_cdm)
 
+    def Om_scf(self, z):
+        """
+        Return the fractional density Omega of SCF at z
+
+        Return the fractional density Omega(z) of SCF at redshift z (dimensionless).
+        The user can pass a single z or an array of z. The shape of the output is set accordingly.
+
+        Parameters
+        ----------
+        z : float
+            Redshift (single value or array)
+
+        Returns
+        -------
+        Om_scf : float
+            Omega_scf(z) (single value or array)
+        """
+        self.compute(["background"])
+
+        zarr = np.atleast_1d(z).astype(np.float64)
+        Om_scf = np.zeros_like(zarr)
+
+        if self.ba.has_scf == True:
+            for iz, redshift in enumerate(zarr):
+                last_index, array_pvecback = self.ba.background_at_z(redshift, self.ba.long_info, self.ba.inter_normal)
+                Om_scf[iz] = array_pvecback[self.ba.index_bg_rho_scf]/array_pvecback[self.ba.index_bg_rho_crit]
+
+        return (Om_scf[0] if np.isscalar(z) else Om_scf)
+
+    def w_scf(self, z):
+        """
+        Return the EoS of SCF at z
+
+        Return the EoS(z) of SCF at redshift z (dimensionless).
+        The user can pass a single z or an array of z. The shape of the output is set accordingly.
+
+        Parameters
+        ----------
+        z : float
+            Redshift (single value or array)
+
+        Returns
+        -------
+        w_scf : float
+            w_scf(z) (single value or array)
+        """
+        self.compute(["background"])
+
+        zarr = np.atleast_1d(z).astype(np.float64)
+        w_scf = np.zeros_like(zarr)
+
+        if self.ba.has_scf == True:
+            for iz, redshift in enumerate(zarr):
+                last_index, array_pvecback = self.ba.background_at_z(redshift, self.ba.long_info, self.ba.inter_normal)
+                w_scf[iz] = -np.cos(array_pvecback[self.ba.index_bg_theta_scf])
+
+        return (w_scf[0] if np.isscalar(z) else w_scf)
+        
+    def wa_scf(self, z):
+        """
+        Return the EoS_a of SCF at z
+
+        Return the EoS_a(z) of SCF at redshift z (dimensionless).
+        The user can pass a single z or an array of z. The shape of the output is set accordingly.
+
+        Parameters
+        ----------
+        z : float
+            Redshift (single value or array)
+
+        Returns
+        -------
+        wa_scf : float
+            wa_scf(z) (single value or array)
+        """
+        self.compute(["background"])
+
+        zarr = np.atleast_1d(z).astype(np.float64)
+        wa_scf = np.zeros_like(zarr)
+
+        if self.ba.has_scf == True:
+            for iz, redshift in enumerate(zarr):
+                last_index, array_pvecback = self.ba.background_at_z(redshift, self.ba.long_info, self.ba.inter_normal)
+                wa_scf[iz] = -np.sin(array_pvecback[self.ba.index_bg_theta_scf])*(3.*np.sin(array_pvecback[self.ba.index_bg_theta_scf])
+                - pow(pow(array_pvecback[self.ba.index_bg_y1_scf],2.)
+                - self.ba.scf_parameters[1]*exp(2.*array_pvecback[self.ba.index_bg_alpha_scf])
+                *(1.+np.cos(array_pvecback[self.ba.index_bg_theta_scf])),0.5))
+
+        return (wa_scf[0] if np.isscalar(z) else wa_scf)
+
     def Om_ncdm(self, z):
         """
         Return the fractional density Omega of non-cold dark matter at z
@@ -2922,6 +3012,12 @@ class Class(Class_auto):
                 value = self.ba.Omega0_lambda
             elif name == 'Omega0_fld':
                 value = self.ba.Omega0_fld
+            elif name == 'Omega0_scf':
+                value = self.ba.Omega0_scf
+            elif name== 'w0_scf':
+                value = self.w_scf(0)
+            elif name== 'wa0_scf':
+                value = self.wa_scf(0)
             elif name == 'age':
                 value = self.ba.age
             elif name == 'conformal_age':
