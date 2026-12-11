@@ -2302,6 +2302,13 @@ int background_solve(
   pba->Omega0_m = pba->background_table[(pba->bt_size-1)*pba->bg_size+pba->index_bg_Omega_m];
   pba->Omega0_r = pba->background_table[(pba->bt_size-1)*pba->bg_size+pba->index_bg_Omega_r];
   pba->Omega0_de = 1. - (pba->Omega0_m + pba->Omega0_r + pba->Omega0_k);
+  if (pba->has_scf == _TRUE_) { /* HM_SCF_FIX: undo the scf split into matter (rho-3p) and radiation (3p) for today's Omegas */
+    double *row_ = pba->background_table + (pba->bt_size-1)*pba->bg_size;
+    double rc_ = row_[pba->index_bg_rho_crit], rs_ = row_[pba->index_bg_rho_scf], ps_ = row_[pba->index_bg_p_scf];
+    pba->Omega0_m -= (rs_ - 3.*ps_)/rc_;
+    pba->Omega0_r -= 3.*ps_/rc_;
+    pba->Omega0_de = 1. - (pba->Omega0_m + pba->Omega0_r + pba->Omega0_k);
+  }
 
   /* Compute the density fraction of non-free-streaming matter (in the minimal LambdaCDM model, this would be just Omega_b + Omega_cdm). This definition takes into account interating, decaying and warm dark matter, but it would need to be refined if some part of the matter component was modelled by the fluid (fld) or the scalar field (scf). */
   pba->Omega0_nfsm =  pba->Omega0_b;

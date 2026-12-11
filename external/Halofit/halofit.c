@@ -87,7 +87,14 @@ int halofit(
   class_alloc(pvecback,pba->bg_size*sizeof(double),pfo->error_message);
 
   if ((pfo->has_pk_m == _TRUE_) && (index_pk == pfo->index_pk_m)) {
-    fnu = pba->Omega0_ncdm_tot/pba->Omega0_m;
+    {
+      double Om0_ = pba->Omega0_m; /* HF_SCF_FIX */
+      if (pba->has_scf == _TRUE_) {
+        double *row_ = pba->background_table + (pba->bt_size-1)*pba->bg_size;
+        Om0_ -= (row_[pba->index_bg_rho_scf] - 3.*row_[pba->index_bg_p_scf])/row_[pba->index_bg_rho_crit];
+      }
+      fnu = pba->Omega0_ncdm_tot/Om0_;
+    }
   }
   else if ((pfo->has_pk_cb == _TRUE_) && (index_pk == pfo->index_pk_cb)) {
     fnu = 0.;
@@ -108,6 +115,18 @@ int halofit(
     Omega_v = 1.-pvecback[pba->index_bg_Omega_m]-pvecback[pba->index_bg_Omega_r];
     /* until v2.9.3 this function was called at a_0=1 instead of a=pvecback[pba->index_bg_a] */
     class_call(background_w_fld(pba,pvecback[pba->index_bg_a],&w,&dw_over_da_fld,&integral_fld), pba->error_message, pfo->error_message);
+    /* HF_SCF_FIX: undo background.c's split of the scalar field into matter (rho-3p) and radiation (3p) */
+    if (pba->has_scf == _TRUE_) {
+      double rc_ = pvecback[pba->index_bg_rho_crit];
+      double rs_ = pvecback[pba->index_bg_rho_scf], ps_ = pvecback[pba->index_bg_p_scf];
+      double rde_ = rs_, pde_ = ps_;
+      double Om_r_ = pvecback[pba->index_bg_Omega_r] - 3.*ps_/rc_;
+      Omega_m = pvecback[pba->index_bg_Omega_m] - (rs_ - 3.*ps_)/rc_;
+      Omega_v = 1. - Omega_m - Om_r_;
+      if (pba->has_lambda == _TRUE_) { rde_ += pvecback[pba->index_bg_rho_lambda]; pde_ -= pvecback[pba->index_bg_rho_lambda]; }
+      if (pba->has_fld == _TRUE_) { rde_ += pvecback[pba->index_bg_rho_fld]; pde_ += pvecback[pba->index_bg_w_fld]*pvecback[pba->index_bg_rho_fld]; }
+      w = pde_/rde_;
+    }
 
   }
   else {
@@ -207,6 +226,18 @@ int halofit(
 
   Omega_m = pvecback[pba->index_bg_Omega_m];
   Omega_v = 1.-pvecback[pba->index_bg_Omega_m]-pvecback[pba->index_bg_Omega_r];
+    /* HF_SCF_FIX: undo background.c's split of the scalar field into matter (rho-3p) and radiation (3p) */
+    if (pba->has_scf == _TRUE_) {
+      double rc_ = pvecback[pba->index_bg_rho_crit];
+      double rs_ = pvecback[pba->index_bg_rho_scf], ps_ = pvecback[pba->index_bg_p_scf];
+      double rde_ = rs_, pde_ = ps_;
+      double Om_r_ = pvecback[pba->index_bg_Omega_r] - 3.*ps_/rc_;
+      Omega_m = pvecback[pba->index_bg_Omega_m] - (rs_ - 3.*ps_)/rc_;
+      Omega_v = 1. - Omega_m - Om_r_;
+      if (pba->has_lambda == _TRUE_) { rde_ += pvecback[pba->index_bg_rho_lambda]; pde_ -= pvecback[pba->index_bg_rho_lambda]; }
+      if (pba->has_fld == _TRUE_) { rde_ += pvecback[pba->index_bg_rho_fld]; pde_ += pvecback[pba->index_bg_w_fld]*pvecback[pba->index_bg_rho_fld]; }
+      (void)pde_; (void)rde_;
+    }
 
   // for debugging:
   //printf("Call Halofit at z=%e\n",1./pvecback[pba->index_bg_a]-1.);

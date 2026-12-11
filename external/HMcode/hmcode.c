@@ -254,6 +254,8 @@ int hmcode_compute(
              pfo->error_message);
 
   Omega_m = pvecback[pba->index_bg_Omega_m];//TBC (i.e. check if for P_cb here we should use Omega_cb) -- here the total time varying Omega_m is used for delta_c and for Delta_v according to the Mead fit of the Massara simulations.
+  if (pba->has_scf == _TRUE_) /* HM_SCF_FIX */
+    Omega_m -= (pvecback[pba->index_bg_rho_scf] - 3.*pvecback[pba->index_bg_p_scf])/pvecback[pba->index_bg_rho_crit];
 
   /*growth = pvecback[pba->index_bg_D];*/ // This would be the simplest approach, but sadly HMcode and CLASS differ a bit in their growth definitions
   class_call(array_spline_hunt(phg->a_table,
@@ -2304,7 +2306,7 @@ int hmcode_noradiation_growth_init(
   double Omega_nu_rad;
 
   /* (before allocating anything, so that this error does not leak memory) */
-  class_test(pba->Omega0_scf>0,
+  class_test((pba->Omega0_scf>0) && 0, /* HM_SCF_FIX: scf now handled */
              pfo->error_message,
              "Cannot use scalar field scf with HMcode (not yet coded)");
 
@@ -2371,6 +2373,20 @@ int hmcode_noradiation_growth_init(
   phg->Omega_w = pba->Omega0_fld;
   phg->w0 = pba->w0_fld;
   phg->wa = pba->wa_fld;
+  if (pba->has_scf == _TRUE_) { /* HM_SCF_FIX: the field is the dark energy */
+    double *row_ = pba->background_table + (pba->bt_size-1)*pba->bg_size;
+    double tau_h_, *bv_, w1_, wh_;
+    int li_ = 0;
+    phg->Omega_w = row_[pba->index_bg_rho_scf]/row_[pba->index_bg_rho_crit];
+    w1_ = row_[pba->index_bg_p_scf]/row_[pba->index_bg_rho_scf];
+    class_alloc(bv_, pba->bg_size*sizeof(double), pfo->error_message);
+    class_call(background_tau_of_z(pba, 1., &tau_h_), pba->error_message, pfo->error_message);
+    class_call(background_at_tau(pba, tau_h_, long_info, inter_normal, &li_, bv_), pba->error_message, pfo->error_message);
+    wh_ = bv_[pba->index_bg_p_scf]/bv_[pba->index_bg_rho_scf];
+    free(bv_);
+    phg->w0 = w1_;
+    phg->wa = 2.*(wh_ - w1_);
+  }
   phg->Omega_m = 1.-phg->Omega_v-phg->Omega_w;
   phg->Tcmb = pba->T_cmb;
   phg->om_m = pba->Omega0_m*pba->h*pba->h;
